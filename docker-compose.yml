@@ -1,0 +1,25 @@
+services:
+  convex:
+    image: ghcr.io/convex/convex-backend:latest
+    stop_grace_period: 10s
+    stop_signal: SIGINT
+    mem_limit: 3g
+    ports:
+      - '3210:3210'
+      - '3211:3211'
+    volumes:
+      - convex-data:/convex/data
+    environment:
+      CONVEX_CLOUD_ORIGIN: ${CONVEX_CLOUD_ORIGIN:-http://127.0.0.1:3210}
+      CONVEX_SITE_ORIGIN: ${CONVEX_SITE_ORIGIN:-http://127.0.0.1:3211}
+      DISABLE_METRICS_ENDPOINT: 'true'
+      RUST_LOG: ${RUST_LOG:-info}
+    healthcheck:
+      test: ['CMD', 'curl', '-f', 'http://localhost:3210/version']
+      interval: 5s
+      start_period: 10s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  convex-data:

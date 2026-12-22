@@ -1,0 +1,3 @@
+# Prevent crawling while the site is under development.
+User-agent: *
+Disallow: /
