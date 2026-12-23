@@ -32,3 +32,11 @@ export async function requireRoomManager(ctx: AuthenticatedCtx, roomId: Id<'room
   }
   return result;
 }
+
+export async function requireRoomOwner(ctx: AuthenticatedCtx, roomId: Id<'rooms'>) {
+  const result = await requireRoomMember(ctx, roomId);
+  if (result.membership.role !== 'owner') {
+    throw new Error('Only the room owner can perform this operation.');
+  }
+  return result;
+}

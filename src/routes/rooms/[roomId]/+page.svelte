@@ -6,12 +6,19 @@
   import type { Id } from '#convex/_generated/dataModel.js';
   import { api } from '#convex/_generated/api.js';
   import { authClient } from '#lib/auth-client.js';
+  import PlanningPokerRoom from '#lib/components/PlanningPokerRoom.svelte';
 
   const auth = useAuth();
   const roomId = $derived(page.params.roomId as Id<'rooms'>);
+  const invitationId = $derived.by(() => {
+    const id = page.url.searchParams.get('invite');
+    return id ? (id as Id<'roomInvitations'>) : undefined;
+  });
   const roomQuery = useQuery(api.rooms.get, () => (auth.isAuthenticated ? { roomId } : 'skip'));
   const pollsQuery = useQuery(api.polls.listForRoom, () =>
-    auth.isAuthenticated && roomQuery.data ? { roomId } : 'skip'
+    auth.isAuthenticated && roomQuery.data && roomQuery.data.kind !== 'planningPoker'
+      ? { roomId }
+      : 'skip'
   );
   const joinRoom = useMutation(api.rooms.join);
   const createPoll = useMutation(api.polls.create);
@@ -54,7 +61,11 @@
         if (result.error) throw new Error(result.error.message);
         await waitForAuthentication();
       }
-      await joinRoom({ roomId, displayName: displayName.trim() });
+      await joinRoom({
+        roomId,
+        displayName: displayName.trim(),
+        ...(invitationId ? { invitationId } : {})
+      });
     } catch (error) {
       errorMessage = error instanceof Error ? error.message : 'Could not join this room.';
     } finally {
@@ -139,7 +150,16 @@
       </p>
     {/if}
 
-    {#if room}
+    {#if room?.kind === 'planningPoker'}
+      <PlanningPokerRoom
+        {roomId}
+        roomName={room.name}
+        displayName={room.displayName}
+        role={room.role}
+        votingScale={room.votingScale}
+        closed={room.closed}
+      />
+    {:else if room}
       <section class="rounded-3xl bg-teal-900 p-7 text-white sm:p-10">
         <div class="flex flex-wrap items-start justify-between gap-5">
           <div>

@@ -17,7 +17,15 @@
   const createRoom = useMutation(api.rooms.create);
   const joinRoom = useMutation(api.rooms.join);
 
+  type ScaleType = 'storyPoints' | 'fibonacci' | 'tShirt' | 'custom';
+
   let createName = $state('');
+  let roomKind = $state<'poll' | 'planningPoker'>('poll');
+  let votingScaleType = $state<ScaleType>('storyPoints');
+  let customCards = $state([
+    { label: '', value: '' },
+    { label: '', value: '' }
+  ]);
   let roomIdInput = $state('');
   let displayName = $state('');
   let email = $state('');
@@ -55,7 +63,23 @@
     successMessage = '';
     isSubmitting = true;
     try {
-      const id = await createRoom({ name: createName });
+      const id =
+        roomKind === 'planningPoker'
+          ? await createRoom({
+              name: createName,
+              kind: 'planningPoker',
+              votingScale:
+                votingScaleType === 'custom'
+                  ? {
+                      type: 'custom',
+                      cards: customCards.map(({ label, value }) => ({
+                        label,
+                        ...(value.trim() ? { value: Number(value) } : {})
+                      }))
+                    }
+                  : { type: votingScaleType }
+            })
+          : await createRoom({ name: createName });
       await goto(resolve('/rooms/[roomId]', { roomId: id }));
     } catch (error) {
       errorMessage = error instanceof Error ? error.message : 'Could not create the room.';
@@ -164,7 +188,7 @@
             <p class="text-sm font-semibold text-teal-700">Your rooms</p>
             <h2 class="mt-1 text-2xl font-bold">Start a conversation</h2>
           </div>
-          <form class="flex flex-col gap-3 sm:flex-row" onsubmit={createNewRoom}>
+          <form class="space-y-3" onsubmit={createNewRoom}>
             <label class="sr-only" for="room-name">New room name</label>
             <input
               id="room-name"
@@ -174,12 +198,97 @@
               placeholder="e.g. Friday team lunch"
               required
             />
+            <label class="block space-y-1.5 text-sm font-semibold text-stone-700" for="room-kind">
+              <span>Room type</span>
+              <select
+                id="room-kind"
+                bind:value={roomKind}
+                class="w-full rounded-xl border border-stone-300 bg-white px-4 py-3 outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+              >
+                <option value="poll">Live polls</option>
+                <option value="planningPoker">Planning Poker</option>
+              </select>
+            </label>
+            {#if roomKind === 'planningPoker'}
+              <label
+                class="block space-y-1.5 text-sm font-semibold text-stone-700"
+                for="voting-scale"
+              >
+                <span>Voting scale</span>
+                <select
+                  id="voting-scale"
+                  bind:value={votingScaleType}
+                  class="w-full rounded-xl border border-stone-300 bg-white px-4 py-3 outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+                >
+                  <option value="storyPoints">Story Points</option>
+                  <option value="fibonacci">Fibonacci</option>
+                  <option value="tShirt">T-shirt Sizes</option>
+                  <option value="custom">Custom</option>
+                </select>
+              </label>
+              {#if votingScaleType === 'custom'}
+                <fieldset class="space-y-3 rounded-2xl border border-stone-200 p-4">
+                  <legend class="px-1 text-sm font-semibold text-stone-700">Custom cards</legend>
+                  {#each customCards as card, index (index)}
+                    <div class="grid gap-2 sm:grid-cols-[1fr_0.7fr_auto]">
+                      <label class="sr-only" for={`custom-card-label-${index}`}>
+                        Card {index + 1} label
+                      </label>
+                      <input
+                        id={`custom-card-label-${index}`}
+                        bind:value={card.label}
+                        class="min-w-0 rounded-xl border border-stone-300 px-3 py-2.5 outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+                        maxlength="60"
+                        placeholder={`Card ${index + 1} label`}
+                        required
+                      />
+                      <label class="sr-only" for={`custom-card-value-${index}`}>
+                        Card {index + 1} numeric value (optional)
+                      </label>
+                      <input
+                        id={`custom-card-value-${index}`}
+                        bind:value={card.value}
+                        class="min-w-0 rounded-xl border border-stone-300 px-3 py-2.5 outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+                        inputmode="decimal"
+                        placeholder="Numeric value (optional)"
+                        step="any"
+                        type="number"
+                      />
+                      {#if customCards.length > 2}
+                        <button
+                          class="rounded-xl px-3 text-stone-500 hover:bg-stone-100"
+                          aria-label={`Remove card ${index + 1}`}
+                          onclick={() =>
+                            (customCards = customCards.filter(
+                              (_, cardIndex) => cardIndex !== index
+                            ))}
+                          type="button"
+                        >
+                          ×
+                        </button>
+                      {/if}
+                    </div>
+                  {/each}
+                  <button
+                    class="rounded-xl border border-stone-300 px-4 py-2 text-sm font-semibold hover:bg-stone-50"
+                    onclick={() => (customCards = [...customCards, { label: '', value: '' }])}
+                    type="button"
+                  >
+                    Add card
+                  </button>
+                </fieldset>
+              {/if}
+            {/if}
             <button
               class="rounded-xl bg-teal-700 px-5 py-3 font-bold text-white transition hover:bg-teal-800 disabled:opacity-60"
               disabled={isSubmitting}
               type="submit"
             >
-              Create room
+              {isSubmitting
+                ? 'Creating…'
+                : roomKind === 'planningPoker'
+                  ? 'Create Planning Poker room'
+                  : 'Create room'}
             </button>
           </form>
           {#if rooms.length > 0}
@@ -191,7 +300,9 @@
                     href={resolve('/rooms/[roomId]', { roomId: room.id })}
                   >
                     <span class="font-semibold">{room.name}</span>
-                    <span class="text-sm text-stone-500">{room.role} →</span>
+                    <span class="text-sm text-stone-500">
+                      {room.kind === 'planningPoker' ? 'Planning Poker' : 'Polls'} · {room.role} →
+                    </span>
                   </a>
                 </li>
               {/each}

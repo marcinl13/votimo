@@ -1,11 +1,15 @@
 import { defineSchema, defineTable } from 'convex/server';
 import { v } from 'convex/values';
+import { votingScaleValidator } from './lib/planningPoker';
 
 export default defineSchema({
   rooms: defineTable({
     name: v.string(),
     ownerId: v.string(),
-    createdAt: v.number()
+    createdAt: v.number(),
+    kind: v.optional(v.literal('planningPoker')),
+    votingScale: v.optional(votingScaleValidator),
+    closedAt: v.optional(v.number())
   }).index('by_owner', ['ownerId']),
   memberships: defineTable({
     roomId: v.id('rooms'),
@@ -16,6 +20,33 @@ export default defineSchema({
   })
     .index('by_room_user', ['roomId', 'userId'])
     .index('by_user', ['userId']),
+  roomInvitations: defineTable({
+    roomId: v.id('rooms'),
+    createdBy: v.string(),
+    createdAt: v.number(),
+    active: v.boolean()
+  }).index('by_room_active', ['roomId', 'active']),
+  planningPokerRounds: defineTable({
+    roomId: v.id('rooms'),
+    phase: v.union(v.literal('active'), v.literal('revealed')),
+    votingScale: votingScaleValidator,
+    createdBy: v.string(),
+    createdAt: v.number(),
+    revealedAt: v.optional(v.number()),
+    finalEstimateIndex: v.optional(v.number())
+  })
+    .index('by_room_phase', ['roomId', 'phase'])
+    .index('by_room_created', ['roomId', 'createdAt']),
+  planningPokerVotes: defineTable({
+    roomId: v.id('rooms'),
+    roundId: v.id('planningPokerRounds'),
+    userId: v.string(),
+    displayName: v.string(),
+    cardIndex: v.number(),
+    createdAt: v.number()
+  })
+    .index('by_round_user', ['roundId', 'userId'])
+    .index('by_round', ['roundId']),
   polls: defineTable({
     roomId: v.id('rooms'),
     question: v.string(),
