@@ -9,12 +9,14 @@ The repo also contains local Convex development and CI configuration, plus setup
 ## Goals / Non-Goals
 
 **Goals:**
+
 - Evolve the current application into the behavior described by the four capability specs while preserving a lightweight architecture.
 - Keep identity, persistence, authorization, and real-time state authoritative in Convex.
 - Verify existing integration support before relying on additional Better Auth or Convex capabilities.
 - Stage delivery into a working MVP, collaboration capabilities, and production hardening.
 
 **Non-Goals:**
+
 - Replace SvelteKit, Convex, or Better Auth with another framework or backend.
 - Add a separate REST API, database, or custom WebSocket service.
 - Implement post-MVP analytics, scheduling, exports, or guest account claiming before the core product is stable.
@@ -49,4 +51,3 @@ The repo also contains local Convex development and CI configuration, plus setup
 5. Add security, accessibility, performance, and deployment documentation and validate the full user journeys.
 
 For rollback, deploy schema-compatible code before relying on newly introduced fields, preserve the ability to read existing single-choice records, and take a deployment backup before any destructive data migration.
-
