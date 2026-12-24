@@ -11,6 +11,8 @@
 import type * as auth from "../auth.js";
 import type * as http from "../http.js";
 import type * as lib_authorization from "../lib/authorization.js";
+import type * as lib_planningPoker from "../lib/planningPoker.js";
+import type * as planningPoker from "../planningPoker.js";
 import type * as polls from "../polls.js";
 import type * as rooms from "../rooms.js";
 
@@ -24,6 +26,8 @@ declare const fullApi: ApiFromModules<{
   auth: typeof auth;
   http: typeof http;
   "lib/authorization": typeof lib_authorization;
+  "lib/planningPoker": typeof lib_planningPoker;
+  planningPoker: typeof planningPoker;
   polls: typeof polls;
   rooms: typeof rooms;
 }>;

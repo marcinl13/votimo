@@ -1,6 +1,6 @@
 # Votimo
 
-A lightweight real-time polling app. Room owners register with email and password; participants can join using an anonymous guest session.
+A lightweight real-time polling and Planning Poker app. Room owners register with email and password; participants can join using an anonymous guest session.
 
 ## Local development
 
@@ -67,6 +67,21 @@ The end-to-end test uses the running local Convex backend and functions synced b
 - Convex functions require authenticated identities and room membership; only owners and moderators manage polls.
 - Votes are stored individually for duplicate prevention, but client-facing queries return only aggregate counts and whether the current identity has voted.
 - Email verification is disabled for this initial local-development flow. Configure a verified email provider before using password accounts in production.
+
+## Planning Poker
+
+Registered room owners can create a Planning Poker room and choose its shared voting scale:
+
+- Story Points: `1, 2, 3, 5, 8, 13`
+- Fibonacci: `0, 1, 2, 3, 5, 8, 13, 21, 34, 55`
+- T-shirt Sizes: `XS, S, M, L, XL, XXL`
+- Custom: an ordered set of at least two uniquely labeled cards, with optional numeric values
+
+The owner can generate an invitation link for participants to join as guests. Only joined members can read room data. There is one active invitation at a time: generating a fresh link invalidates the previous one, and removing a participant revokes the active link. After removal, generate and share a new link with anyone who should still be able to join.
+
+The owner can change the scale between rounds. The owner or a moderator starts a round; members select a card and can change or withdraw their vote until reveal. Before reveal, members can see who has voted and the submitted count, but no one—including the owner or moderators—can see another participant's selected value. A reveal publishes all submitted votes together.
+
+After reveal, members can review each vote, the distribution, the lowest and highest cards, and numeric average and median when the scale supports them. These results do not set the final estimate: the owner or a moderator records the team's agreed card separately. A moderator can reset an active round, which discards its votes, or start another round after reveal. Membership and saved round state persist through temporary disconnections.
 
 ## Deployment
 

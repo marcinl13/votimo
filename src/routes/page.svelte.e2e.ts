@@ -44,3 +44,63 @@ test('owner creates a poll and a guest vote updates results live', async ({ brow
     await guestContext.close();
   }
 });
+
+test('owner creates a Planning Poker room and invited guest joins', async ({ browser, page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'New here? Create an account' }).click();
+  await page.getByLabel('Your name').fill('Poker Owner');
+  await page.getByLabel('Email').fill(`poker-owner-${Date.now()}@example.com`);
+  await page.getByLabel('Password').fill('local-test-password');
+  await page.getByRole('button', { name: 'Create account', exact: true }).click();
+
+  await page.getByLabel('New room name').fill('E2E planning poker');
+  await page.getByLabel('Room type').selectOption('planningPoker');
+  await page.getByRole('button', { name: 'Create Planning Poker room' }).click();
+  await expect(page.getByText('Room: E2E planning poker')).toBeVisible();
+  await expect(page.getByText('Voting scale: Story Points')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Generate invitation link' }).click();
+  const invitationUrl = await page.getByLabel('Invitation link').inputValue();
+
+  const guestContext = await browser.newContext();
+  const guestPage = await guestContext.newPage();
+  try {
+    await guestPage.goto(invitationUrl);
+    await guestPage.getByLabel('Display name').fill('Poker Guest');
+    await guestPage.getByRole('button', { name: 'Join as guest' }).click();
+    await expect(guestPage.getByRole('heading', { name: 'Welcome, Poker Guest' })).toBeVisible();
+    await expect(guestPage.getByRole('list', { name: 'Available voting cards' })).toContainText(
+      '13'
+    );
+    await expect(guestPage.getByRole('heading', { name: 'Participants' })).toBeVisible();
+    await expect(guestPage.getByText('Participant · In room')).toBeVisible();
+    await expect(page.getByText('Waiting for the moderator')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Start round' }).click();
+    await expect(page.getByText('0 of 2 participants have submitted.')).toBeVisible();
+    await expect(guestPage.getByText('0 of 2 participants have submitted.')).toBeVisible();
+    await page.getByRole('button', { name: '3', exact: true }).click();
+    await expect(page.getByText('1 of 2 participants have submitted.')).toBeVisible();
+    await guestPage.getByRole('button', { name: '8', exact: true }).click();
+    await expect(page.getByText('2 of 2 participants have submitted.')).toBeVisible();
+    await expect(guestPage.getByRole('list', { name: 'Revealed votes' })).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Reveal votes' }).click();
+    await expect(page.getByRole('list', { name: 'Revealed votes' })).toContainText('Poker Owner');
+    await expect(page.getByRole('list', { name: 'Revealed votes' })).toContainText('Poker Guest');
+    await expect(guestPage.getByRole('list', { name: 'Revealed votes' })).toContainText('3');
+    await expect(guestPage.getByRole('list', { name: 'Revealed votes' })).toContainText('8');
+
+    await page.getByLabel('Final agreed estimate').selectOption('2');
+    await page.getByRole('button', { name: 'Save final estimate' }).click();
+    await expect(page.getByText('Final agreed estimate saved.')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Start another round' }).click();
+    await expect(page.getByText('Voting is open')).toBeVisible();
+    await page.getByRole('button', { name: 'Reset round' }).click();
+    await expect(page.getByText('Round reset. Submitted votes were discarded.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Start another round' })).toBeVisible();
+  } finally {
+    await guestContext.close();
+  }
+});
