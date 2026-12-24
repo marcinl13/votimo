@@ -6,6 +6,7 @@
   "imports": {
     "#lib": "./src/lib/index.js",
     "#lib/*": "./src/lib/*",
+    "#components/*": "./src/components/*",
     "#convex/*": "./src/convex/*"
   },
   "scripts": {

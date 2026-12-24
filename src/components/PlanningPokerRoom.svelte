@@ -5,8 +5,8 @@
   import type { Id } from '#convex/_generated/dataModel.js';
   import type { VotingScale } from '#convex/lib/planningPoker.js';
   import { api } from '#convex/_generated/api.js';
+  import { canManageRoom, roleName, type RoomRole } from '#lib/room-roles.js';
 
-  type Role = 'owner' | 'moderator' | 'participant';
   type ScaleType = 'storyPoints' | 'fibonacci' | 'tShirt' | 'custom';
 
   let {
@@ -20,7 +20,7 @@
     roomId: Id<'rooms'>;
     roomName: string;
     displayName: string;
-    role: 'owner' | 'moderator' | 'participant';
+    role: RoomRole;
     votingScale?: VotingScale;
     closed: boolean;
   } = $props();
@@ -49,7 +49,7 @@
     currentRoundSummary ? { roundId: currentRoundSummary.id } : 'skip'
   );
   const round = $derived(roundQuery.data);
-  const canModerate = $derived(role === 'owner' || role === 'moderator');
+  const canModerate = $derived(canManageRoom(role));
 
   let invitationUrl = $state('');
   let errorMessage = $state('');
@@ -237,14 +237,6 @@
       errorMessage = error instanceof Error ? error.message : 'Could not delete the room.';
       isUpdating = false;
     }
-  }
-
-  function roleName(memberRole: Role) {
-    return memberRole === 'owner'
-      ? 'Owner'
-      : memberRole === 'moderator'
-        ? 'Moderator'
-        : 'Participant';
   }
 
   function voteStatus(userId: string) {
@@ -471,7 +463,8 @@
       <div class="mt-4 rounded-2xl bg-teal-50 p-4" role="status">
         <p class="font-semibold text-teal-900">Voting is open</p>
         <p class="mt-1 text-sm text-teal-800">
-          {round.submittedCount} of {round.participantCount} participants have submitted.
+          {round.submittedCount} of {round.participantCount ?? round.participants.length} participants
+          have submitted.
         </p>
       </div>
       <div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
