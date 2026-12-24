@@ -193,7 +193,7 @@
             <input
               id="room-name"
               bind:value={createName}
-              class="min-w-0 flex-1 rounded-xl border border-stone-300 px-4 py-3 outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+              class="w-full flex-1 rounded-xl border border-stone-300 px-4 py-3 outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
               maxlength="80"
               placeholder="e.g. Friday team lunch"
               required
