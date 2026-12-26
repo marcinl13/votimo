@@ -224,6 +224,12 @@ test('removing a member discards their sealed vote from an active round', async 
   await expect(participant.query(api.planningPoker.getRound, { roundId })).rejects.toThrow(
     'not a member'
   );
+  await expect(
+    participant.mutation(api.planningPoker.castVote, { roundId, cardIndex: 1 })
+  ).rejects.toThrow('not a member');
+  await expect(participant.mutation(api.planningPoker.withdrawVote, { roundId })).rejects.toThrow(
+    'not a member'
+  );
 });
 
 test('revealed numeric results and moderator estimate remain separate', async () => {
@@ -373,4 +379,90 @@ test('built-in scales and custom cards retain their configured values and order'
       { label: 'Large', value: 5 }
     ]
   });
+});
+
+test('concurrent Planning Poker submissions preserve one vote per participant', async () => {
+  const t = convexTest(schema, modules);
+  const roomId = await createPlanningPokerRoom(t);
+  const owner = t.withIdentity({ subject: 'owner-1' });
+  const participant = t.withIdentity({ subject: 'participant-1' });
+  const roundId = await owner.mutation(api.planningPoker.startRound, { roomId });
+
+  const outcomes = await Promise.allSettled([
+    participant.mutation(api.planningPoker.castVote, { roundId, cardIndex: 0 }),
+    participant.mutation(api.planningPoker.castVote, { roundId, cardIndex: 4 })
+  ]);
+  expect(outcomes.filter((outcome) => outcome.status === 'fulfilled')).toHaveLength(2);
+
+  const votes = await t.run((ctx) =>
+    ctx.db
+      .query('planningPokerVotes')
+      .withIndex('by_round_user', (q) => q.eq('roundId', roundId).eq('userId', 'participant-1'))
+      .collect()
+  );
+  expect(votes).toHaveLength(1);
+});
+
+test('cross-room round IDs reject identities that are not room members', async () => {
+  const t = convexTest(schema, modules);
+  const roomA = await t.run(async (ctx) => {
+    const roomId = await ctx.db.insert('rooms', {
+      name: 'Room A',
+      ownerId: 'owner-a',
+      createdAt: Date.now(),
+      kind: 'planningPoker',
+      votingScale: {
+        type: 'storyPoints',
+        cards: [1, 2, 3].map((value) => ({ label: String(value), value }))
+      }
+    });
+    await ctx.db.insert('memberships', {
+      roomId,
+      userId: 'owner-a',
+      displayName: 'Owner A',
+      role: 'owner',
+      joinedAt: Date.now()
+    });
+    return roomId;
+  });
+  const roomB = await t.run(async (ctx) => {
+    const roomId = await ctx.db.insert('rooms', {
+      name: 'Room B',
+      ownerId: 'owner-b',
+      createdAt: Date.now(),
+      kind: 'planningPoker',
+      votingScale: {
+        type: 'storyPoints',
+        cards: [1, 2, 3].map((value) => ({ label: String(value), value }))
+      }
+    });
+    await ctx.db.insert('memberships', {
+      roomId,
+      userId: 'owner-b',
+      displayName: 'Owner B',
+      role: 'owner',
+      joinedAt: Date.now()
+    });
+    await ctx.db.insert('memberships', {
+      roomId,
+      userId: 'member-b',
+      displayName: 'Member B',
+      role: 'participant',
+      joinedAt: Date.now()
+    });
+    return roomId;
+  });
+
+  const roundId = await t
+    .withIdentity({ subject: 'owner-a' })
+    .mutation(api.planningPoker.startRound, { roomId: roomA });
+  await expect(
+    t
+      .withIdentity({ subject: 'member-b' })
+      .mutation(api.planningPoker.castVote, { roundId, cardIndex: 1 })
+  ).rejects.toThrow('not a member');
+  await expect(
+    t.withIdentity({ subject: 'member-b' }).query(api.planningPoker.getRound, { roundId })
+  ).rejects.toThrow('not a member');
+  expect(roomB).toBeDefined();
 });
