@@ -104,3 +104,41 @@ test('owner creates a Planning Poker room and invited guest joins', async ({ bro
     await guestContext.close();
   }
 });
+
+test('removed Planning Poker guest loses live room access', async ({ browser, page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'New here? Create an account' }).click();
+  await page.getByLabel('Your name').fill('Removal Owner');
+  await page.getByLabel('Email').fill(`removal-owner-${Date.now()}@example.com`);
+  await page.getByLabel('Password').fill('local-test-password');
+  await page.getByRole('button', { name: 'Create account', exact: true }).click();
+
+  await page.getByLabel('New room name').fill('Removal test room');
+  await page.getByLabel('Room type').selectOption('planningPoker');
+  await page.getByRole('button', { name: 'Create Planning Poker room' }).click();
+  await expect(page.getByText('Room: Removal test room')).toBeVisible();
+  await page.getByRole('button', { name: 'Generate invitation link' }).click();
+  const invitationUrl = await page.getByLabel('Invitation link').inputValue();
+
+  const guestContext = await browser.newContext();
+  const guestPage = await guestContext.newPage();
+  try {
+    await guestPage.goto(invitationUrl);
+    await guestPage.getByLabel('Display name').fill('Removed Guest');
+    await guestPage.getByRole('button', { name: 'Join as guest' }).click();
+    await expect(guestPage.getByRole('heading', { name: 'Welcome, Removed Guest' })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Remove', exact: true }).click();
+    await expect(
+      page.getByText('Participant removed. Generate a fresh invitation link for new guests.')
+    ).toBeVisible();
+    await expect(guestPage.getByRole('heading', { name: 'Join this room' })).toBeVisible();
+    await expect(guestPage.getByRole('heading', { name: 'Welcome, Removed Guest' })).toHaveCount(0);
+
+    await guestPage.reload();
+    await guestPage.getByRole('heading', { name: 'Join this room' }).waitFor();
+    await expect(guestPage.getByRole('heading', { name: 'Join this room' })).toBeVisible();
+  } finally {
+    await guestContext.close();
+  }
+});

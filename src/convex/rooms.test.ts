@@ -4,9 +4,13 @@ import { api } from './_generated/api';
 import schema from './schema';
 import { modules } from '../tests/convex.setup';
 
+const mockSafeGetAuthUser = vi.hoisted(() =>
+  vi.fn(() => Promise.resolve({ name: 'Owner', isAnonymous: false }))
+);
+
 vi.mock('./auth', () => ({
   authComponent: {
-    safeGetAuthUser: () => Promise.resolve({ name: 'Owner', isAnonymous: false })
+    safeGetAuthUser: mockSafeGetAuthUser
   }
 }));
 
@@ -299,4 +303,20 @@ test('deleting a Planning Poker room removes its memberships, invitations, and c
   expect(await t.run((ctx) => ctx.db.get(invitationId))).toBeNull();
   expect(await t.run((ctx) => ctx.db.get(pollId))).toBeNull();
   expect(await t.run((ctx) => ctx.db.get(roundId))).toBeNull();
+});
+
+test('Anonymous users cannot create rooms', async () => {
+  const t = convexTest(schema, modules);
+
+  mockSafeGetAuthUser.mockImplementationOnce(() =>
+    Promise.resolve({ name: 'Anonymous', isAnonymous: true })
+  );
+
+  await expect(
+    t.withIdentity({ subject: 'anonymous-1' }).mutation(api.rooms.create, {
+      name: 'Unauthorized room'
+    })
+  ).rejects.toThrow('Only registered users can create rooms.');
+
+  expect(await t.run((ctx) => ctx.db.query('rooms').collect())).toHaveLength(0);
 });
