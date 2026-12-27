@@ -100,6 +100,27 @@ test('owner creates a Planning Poker room and invited guest joins', async ({ bro
     await page.getByRole('button', { name: 'Reset round' }).click();
     await expect(page.getByText('Round reset. Submitted votes were discarded.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Start another round' })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Start another round' }).click();
+    await expect(page.getByText('0 of 2 participants have submitted.')).toBeVisible();
+    await expect(guestPage.getByText('0 of 2 participants have submitted.')).toBeVisible();
+    await page.getByRole('button', { name: '3', exact: true }).click();
+    await expect(page.getByText('1 of 2 participants have submitted.')).toBeVisible();
+    await guestPage.getByRole('button', { name: 'Skip', exact: true }).click();
+    await expect(guestPage.getByRole('button', { name: 'Skip', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    await expect(page.getByText('2 of 2 participants have submitted.')).toBeVisible();
+    await expect(page.getByRole('list', { name: 'Revealed votes' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Reveal votes' }).click();
+    await expect(page.getByRole('list', { name: 'Revealed votes' })).toContainText('Poker Guest');
+    await expect(page.getByRole('list', { name: 'Revealed votes' })).toContainText('Skipped');
+    await expect(page.getByRole('list', { name: 'Revealed votes' })).toContainText('3');
+    await expect(page.getByText('1 estimates · 1 skipped.')).toBeVisible();
+    await expect(
+      page.getByText('Skipped submissions are excluded from estimate statistics.')
+    ).toBeVisible();
   } finally {
     await guestContext.close();
   }

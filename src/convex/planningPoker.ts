@@ -19,13 +19,20 @@ async function getPlanningPokerRoom(ctx: AuthenticatedCtx, roomId: Id<'rooms'>) 
   return room;
 }
 
-function summarizeVotes(votingScale: VotingScale, votes: { cardIndex: number }[]) {
+function summarizeVotes(
+  votingScale: VotingScale,
+  votes: { cardIndex?: number; skipped?: boolean }[]
+) {
+  const cardVotes = votes.filter(
+    (vote): vote is { cardIndex: number } => !vote.skipped && vote.cardIndex !== undefined
+  );
+  const skippedCount = votes.filter((vote) => vote.skipped).length;
   const hasNumericValues = votingScale.cards.every((card) => card.value !== undefined);
   const distribution = votingScale.cards.map((card, cardIndex) => ({
     card,
-    count: votes.filter((vote) => vote.cardIndex === cardIndex).length
+    count: cardVotes.filter((vote) => vote.cardIndex === cardIndex).length
   }));
-  const orderedVotes = [...votes].sort((left, right) => {
+  const orderedVotes = [...cardVotes].sort((left, right) => {
     if (hasNumericValues) {
       return (
         (votingScale.cards[left.cardIndex].value ?? 0) -
@@ -34,7 +41,7 @@ function summarizeVotes(votingScale: VotingScale, votes: { cardIndex: number }[]
     }
     return left.cardIndex - right.cardIndex;
   });
-  const numericValues = votes
+  const numericValues = cardVotes
     .map((vote) => votingScale.cards[vote.cardIndex].value)
     .filter((value): value is number => value !== undefined);
   const sortedNumericValues = [...numericValues].sort((left, right) => left - right);
@@ -50,7 +57,8 @@ function summarizeVotes(votingScale: VotingScale, votes: { cardIndex: number }[]
 
   return {
     distribution,
-    voterCount: votes.length,
+    voterCount: cardVotes.length,
+    skippedCount,
     lowest: lowestVote ? votingScale.cards[lowestVote.cardIndex] : null,
     highest: highestVote ? votingScale.cards[highestVote.cardIndex] : null,
     average:
@@ -173,6 +181,7 @@ export const castVote = mutation({
     if (existing) {
       await ctx.db.patch(existing._id, {
         cardIndex,
+        skipped: false,
         displayName: membership.displayName,
         createdAt: Date.now()
       });
@@ -183,6 +192,47 @@ export const castVote = mutation({
         userId: identity.subject,
         displayName: membership.displayName,
         cardIndex,
+        skipped: false,
+        createdAt: Date.now()
+      });
+    }
+  }
+});
+
+export const skipVote = mutation({
+  args: { roundId: v.id('planningPokerRounds') },
+  handler: async (ctx, { roundId }) => {
+    const round = await ctx.db.get(roundId);
+    if (!round) {
+      throw new Error('Voting round not found.');
+    }
+    const { identity, membership } = await requireRoomMember(ctx, round.roomId);
+    const room = await getPlanningPokerRoom(ctx, round.roomId);
+    if (room.closedAt !== undefined) {
+      throw new Error('This room is closed.');
+    }
+    if (round.phase !== 'active') {
+      throw new Error('Voting is no longer open.');
+    }
+
+    const existing = await ctx.db
+      .query('planningPokerVotes')
+      .withIndex('by_round_user', (q) => q.eq('roundId', roundId).eq('userId', identity.subject))
+      .unique();
+    if (existing) {
+      await ctx.db.patch(existing._id, {
+        cardIndex: undefined,
+        skipped: true,
+        displayName: membership.displayName,
+        createdAt: Date.now()
+      });
+    } else {
+      await ctx.db.insert('planningPokerVotes', {
+        roomId: round.roomId,
+        roundId,
+        userId: identity.subject,
+        displayName: membership.displayName,
+        skipped: true,
         createdAt: Date.now()
       });
     }
@@ -302,6 +352,7 @@ export const getRound = query({
       submittedCount: votes.length,
       participantCount: members.length,
       myCardIndex: ownVote?.cardIndex ?? null,
+      mySkip: ownVote?.skipped ?? false,
       finalEstimateIndex: round.finalEstimateIndex ?? null
     };
 
@@ -315,12 +366,24 @@ export const getRound = query({
       };
     }
 
-    const revealedVotes = votes.map((vote) => ({
-      userId: vote.userId,
-      displayName: vote.displayName,
-      cardIndex: vote.cardIndex,
-      card: round.votingScale.cards[vote.cardIndex]
-    }));
+    const revealedVotes = votes.map((vote) => {
+      if (vote.skipped) {
+        return {
+          userId: vote.userId,
+          displayName: vote.displayName,
+          skipped: true as const
+        };
+      }
+      if (vote.cardIndex === undefined) {
+        throw new Error('A submitted vote must include a card or Skip.');
+      }
+      return {
+        userId: vote.userId,
+        displayName: vote.displayName,
+        cardIndex: vote.cardIndex,
+        card: round.votingScale.cards[vote.cardIndex]
+      };
+    });
     return {
       ...result,
       phase: 'revealed' as const,

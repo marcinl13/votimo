@@ -42,7 +42,8 @@ export default defineSchema({
     roundId: v.id('planningPokerRounds'),
     userId: v.string(),
     displayName: v.string(),
-    cardIndex: v.number(),
+    cardIndex: v.optional(v.number()),
+    skipped: v.optional(v.boolean()),
     createdAt: v.number()
   })
     .index('by_round_user', ['roundId', 'userId'])

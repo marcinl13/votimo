@@ -34,6 +34,7 @@
   const startRoundMutation = useMutation(api.planningPoker.startRound);
   const resetRoundMutation = useMutation(api.planningPoker.resetRound);
   const castVoteMutation = useMutation(api.planningPoker.castVote);
+  const skipVoteMutation = useMutation(api.planningPoker.skipVote);
   const withdrawVoteMutation = useMutation(api.planningPoker.withdrawVote);
   const revealRoundMutation = useMutation(api.planningPoker.revealRound);
   const setFinalEstimateMutation = useMutation(api.planningPoker.setFinalEstimate);
@@ -134,6 +135,17 @@
       successMessage = 'Your vote is submitted and hidden until reveal.';
     } catch (error) {
       errorMessage = error instanceof Error ? error.message : 'Could not submit your vote.';
+    }
+  }
+
+  async function skipVote() {
+    if (!round || round.phase !== 'active') return;
+    errorMessage = '';
+    try {
+      await skipVoteMutation({ roundId: round.id });
+      successMessage = 'Skip submitted. Your choice is hidden until reveal.';
+    } catch (error) {
+      errorMessage = error instanceof Error ? error.message : 'Could not submit Skip.';
     }
   }
 
@@ -482,14 +494,28 @@
             {card.label}
           </button>
         {/each}
+
+        <button
+          class="min-h-20 rounded-2xl border-2 px-4 py-4 text-xl font-black transition {round.mySkip
+            ? 'border-amber-600 bg-amber-50 text-amber-950'
+            : 'border-stone-200 bg-white text-stone-700 hover:border-amber-500 hover:bg-amber-50'}"
+          aria-pressed={round.mySkip}
+          disabled={closed}
+          onclick={skipVote}
+          type="button"
+        >
+          Skip
+        </button>
       </div>
       <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
         <p class="text-sm text-stone-600">
-          {round.myCardIndex === null
-            ? 'Choose a card. Your selection stays hidden until reveal.'
-            : 'Your vote is submitted and hidden until reveal.'}
+          {round.mySkip
+            ? 'Skip submitted. Your choice is hidden until reveal.'
+            : round.myCardIndex === null
+              ? 'Choose a card or Skip. Your selection stays hidden until reveal.'
+              : 'Your vote is submitted and hidden until reveal.'}
         </p>
-        {#if round.myCardIndex !== null}
+        {#if round.myCardIndex !== null || round.mySkip}
           <button
             class="text-sm font-semibold text-stone-600 hover:text-red-700"
             onclick={withdrawVote}
@@ -522,7 +548,14 @@
     {:else}
       <div class="mt-4 rounded-2xl bg-teal-50 p-4" role="status">
         <p class="font-semibold text-teal-900">Votes revealed</p>
-        <p class="mt-1 text-sm text-teal-800">{round.results.voterCount} participants voted.</p>
+        <p class="mt-1 text-sm text-teal-800">
+          {round.results.voterCount} estimates · {round.results.skippedCount} skipped.
+        </p>
+        {#if round.results.skippedCount > 0}
+          <p class="mt-1 text-sm text-teal-800">
+            Skipped submissions are excluded from estimate statistics.
+          </p>
+        {/if}
       </div>
       <ul
         class="mt-4 divide-y divide-stone-100 rounded-2xl border border-stone-200 px-4"
@@ -531,9 +564,17 @@
         {#each round.votes as revealedVote (revealedVote.userId)}
           <li class="flex items-center justify-between gap-4 py-3">
             <span class="font-medium text-stone-800">{revealedVote.displayName}</span>
-            <span class="rounded-lg bg-teal-50 px-3 py-1 font-bold text-teal-900">
-              {revealedVote.card.label}
-            </span>
+            {#if revealedVote.skipped}
+              <span class="rounded-lg bg-amber-50 px-3 py-1 font-bold text-amber-900">Skipped</span>
+            {:else if revealedVote.card}
+              <span class="rounded-lg bg-teal-50 px-3 py-1 font-bold text-teal-900">
+                {revealedVote.card.label}
+              </span>
+            {:else}
+              <span class="rounded-lg bg-red-50 px-3 py-1 font-bold text-red-900" role="alert">
+                Invalid vote result
+              </span>
+            {/if}
           </li>
         {/each}
       </ul>

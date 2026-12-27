@@ -182,6 +182,72 @@ test('vote selection can be changed or withdrawn before reveal and is private to
   );
 });
 
+test('participants can submit Skip in an active round but not after reveal', async () => {
+  const t = convexTest(schema, modules);
+  const roomId = await createPlanningPokerRoom(t);
+  const owner = t.withIdentity({ subject: 'owner-1' });
+  const participant = t.withIdentity({ subject: 'participant-1' });
+  const outsider = t.withIdentity({ subject: 'outsider' });
+  const roundId = await owner.mutation(api.planningPoker.startRound, { roomId });
+
+  await participant.mutation(api.planningPoker.castVote, { roundId, cardIndex: 2 });
+  await participant.mutation(api.planningPoker.skipVote, { roundId });
+
+  const storedVotes = await t.run((ctx) =>
+    ctx.db
+      .query('planningPokerVotes')
+      .withIndex('by_round_user', (q) => q.eq('roundId', roundId).eq('userId', 'participant-1'))
+      .collect()
+  );
+  expect(storedVotes).toHaveLength(1);
+  expect(storedVotes[0]).toMatchObject({ skipped: true });
+  expect(storedVotes[0].cardIndex).toBeUndefined();
+  expect(
+    await t.run((ctx) =>
+      ctx.db
+        .query('planningPokerVotes')
+        .withIndex('by_round_user', (q) => q.eq('roundId', roundId).eq('userId', 'outsider'))
+        .collect()
+    )
+  ).toHaveLength(0);
+  expect(await owner.query(api.planningPoker.getRound, { roundId })).toMatchObject({
+    phase: 'active',
+    submittedCount: 1,
+    votes: null
+  });
+  const ownerView = await owner.query(api.planningPoker.getRound, { roundId });
+  expect(ownerView.mySkip).toBe(false);
+  expect(
+    ownerView.participants.find((member) => member.userId === 'participant-1')
+  ).not.toHaveProperty('skipped');
+  expect(await participant.query(api.planningPoker.getRound, { roundId })).toMatchObject({
+    myCardIndex: null,
+    mySkip: true,
+    votes: null
+  });
+  await participant.mutation(api.planningPoker.castVote, { roundId, cardIndex: 4 });
+  const changedBackToCard = await t.run((ctx) =>
+    ctx.db
+      .query('planningPokerVotes')
+      .withIndex('by_round_user', (q) => q.eq('roundId', roundId).eq('userId', 'participant-1'))
+      .unique()
+  );
+  expect(changedBackToCard).toMatchObject({ cardIndex: 4, skipped: false });
+  await participant.mutation(api.planningPoker.skipVote, { roundId });
+  await participant.mutation(api.planningPoker.withdrawVote, { roundId });
+  expect((await owner.query(api.planningPoker.getRound, { roundId })).submittedCount).toBe(0);
+  await participant.mutation(api.planningPoker.skipVote, { roundId });
+  expect((await owner.query(api.planningPoker.getRound, { roundId })).submittedCount).toBe(1);
+  await expect(outsider.mutation(api.planningPoker.skipVote, { roundId })).rejects.toThrow(
+    'not a member'
+  );
+
+  await owner.mutation(api.planningPoker.revealRound, { roundId });
+  await expect(participant.mutation(api.planningPoker.skipVote, { roundId })).rejects.toThrow(
+    'no longer open'
+  );
+});
+
 test('invalid cards and non-member vote access are rejected', async () => {
   const t = convexTest(schema, modules);
   const roomId = await createPlanningPokerRoom(t);
@@ -318,6 +384,81 @@ test('non-numeric and empty rounds report applicable statistics only', async () 
     voterCount: 0,
     lowest: null,
     highest: null,
+    average: null,
+    median: null
+  });
+});
+
+test('revealed Skip is visible but excluded from numeric and non-numeric estimates', async () => {
+  const t = convexTest(schema, modules);
+  const roomId = await createPlanningPokerRoom(t);
+  const owner = t.withIdentity({ subject: 'owner-1' });
+  const moderator = t.withIdentity({ subject: 'moderator-1' });
+  const participant = t.withIdentity({ subject: 'participant-1' });
+  const numericRoundId = await owner.mutation(api.planningPoker.startRound, { roomId });
+
+  await owner.mutation(api.planningPoker.castVote, { roundId: numericRoundId, cardIndex: 0 });
+  await moderator.mutation(api.planningPoker.skipVote, { roundId: numericRoundId });
+  await participant.mutation(api.planningPoker.castVote, { roundId: numericRoundId, cardIndex: 5 });
+  await owner.mutation(api.planningPoker.revealRound, { roundId: numericRoundId });
+
+  const numericRound = await participant.query(api.planningPoker.getRound, {
+    roundId: numericRoundId
+  });
+  if (numericRound.phase !== 'revealed') throw new Error('Expected revealed round results.');
+  expect(numericRound.votes).toEqual(
+    expect.arrayContaining([expect.objectContaining({ displayName: 'Moderator', skipped: true })])
+  );
+  const skippedVote = numericRound.votes.find((vote) => vote.displayName === 'Moderator');
+  expect(skippedVote).not.toHaveProperty('cardIndex');
+  expect(skippedVote).not.toHaveProperty('card');
+  expect(numericRound.results).toMatchObject({
+    voterCount: 2,
+    skippedCount: 1,
+    distribution: [
+      { count: 1 },
+      { count: 0 },
+      { count: 0 },
+      { count: 0 },
+      { count: 0 },
+      { count: 1 }
+    ],
+    lowest: { label: '1', value: 1 },
+    highest: { label: '13', value: 13 },
+    average: 7,
+    median: 7
+  });
+
+  await owner.mutation(api.planningPoker.setVotingScale, {
+    roomId,
+    votingScale: { type: 'tShirt' }
+  });
+  const nonNumericRoundId = await owner.mutation(api.planningPoker.startRound, { roomId });
+  await owner.mutation(api.planningPoker.castVote, { roundId: nonNumericRoundId, cardIndex: 0 });
+  await moderator.mutation(api.planningPoker.skipVote, { roundId: nonNumericRoundId });
+  await participant.mutation(api.planningPoker.castVote, {
+    roundId: nonNumericRoundId,
+    cardIndex: 5
+  });
+  await owner.mutation(api.planningPoker.revealRound, { roundId: nonNumericRoundId });
+
+  const nonNumericRound = await participant.query(api.planningPoker.getRound, {
+    roundId: nonNumericRoundId
+  });
+  if (nonNumericRound.phase !== 'revealed') throw new Error('Expected revealed round results.');
+  expect(nonNumericRound.results).toMatchObject({
+    voterCount: 2,
+    skippedCount: 1,
+    distribution: [
+      { count: 1 },
+      { count: 0 },
+      { count: 0 },
+      { count: 0 },
+      { count: 0 },
+      { count: 1 }
+    ],
+    lowest: { label: 'XS' },
+    highest: { label: 'XXL' },
     average: null,
     median: null
   });
