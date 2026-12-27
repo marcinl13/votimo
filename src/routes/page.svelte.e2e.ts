@@ -9,6 +9,12 @@ test('explains the room and guest polling flow', async ({ page }) => {
   await expect(page.getByRole('textbox', { name: 'Room ID' })).toBeVisible();
 });
 
+test('signed-out visitor is redirected away from owner rooms', async ({ page }) => {
+  await page.goto('/rooms');
+  await expect(page).toHaveURL('/');
+  await expect(page.getByRole('heading', { name: 'Start a conversation' })).toHaveCount(0);
+});
+
 test('owner creates a poll and a guest vote updates results live', async ({ browser, page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'New here? Create an account' }).click();
@@ -16,10 +22,15 @@ test('owner creates a poll and a guest vote updates results live', async ({ brow
   await page.getByLabel('Email').fill(`owner-${Date.now()}@example.com`);
   await page.getByLabel('Password').fill('local-test-password');
   await page.getByRole('button', { name: 'Create account', exact: true }).click();
+  await expect(page.getByLabel('New room name')).toBeVisible();
 
   await page.getByLabel('New room name').fill('E2E lunch poll');
   await page.getByRole('button', { name: 'Create room' }).click();
   await expect(page.getByRole('heading', { name: 'E2E lunch poll' })).toBeVisible();
+  await page.getByRole('link', { name: 'Your rooms' }).click();
+  await expect(page.getByText('Polls', { exact: true })).toBeVisible();
+  await expect(page.getByText('Open', { exact: true })).toBeVisible();
+  await page.getByRole('link', { name: /E2E lunch poll/ }).click();
 
   await page.getByLabel('Poll question').fill('Where should we eat?');
   await page.getByLabel('Option 1').fill('Pasta');
@@ -40,6 +51,9 @@ test('owner creates a poll and a guest vote updates results live', async ({ brow
     await expect(guestPage.getByText('Your vote is in.')).toBeVisible();
     await expect(guestPage.getByRole('button', { name: 'Vote for Tacos' })).toHaveCount(0);
     await expect(page.getByText('1 · 100%')).toBeVisible();
+    await guestPage.goto('/rooms');
+    await expect(guestPage).toHaveURL('/');
+    await expect(guestPage.getByRole('heading', { name: 'Start a conversation' })).toHaveCount(0);
   } finally {
     await guestContext.close();
   }
@@ -52,12 +66,21 @@ test('owner creates a Planning Poker room and invited guest joins', async ({ bro
   await page.getByLabel('Email').fill(`poker-owner-${Date.now()}@example.com`);
   await page.getByLabel('Password').fill('local-test-password');
   await page.getByRole('button', { name: 'Create account', exact: true }).click();
+  await page.getByRole('link', { name: 'Your rooms' }).click();
+  await expect(page.getByRole('button', { name: 'Add room' })).toBeVisible();
+  await page.getByRole('button', { name: 'Add room' }).click();
+  await expect(page.getByRole('dialog', { name: 'Start a conversation' })).toBeVisible();
 
   await page.getByLabel('New room name').fill('E2E planning poker');
   await page.getByLabel('Room type').selectOption('planningPoker');
   await page.getByRole('button', { name: 'Create Planning Poker room' }).click();
   await expect(page.getByText('Room: E2E planning poker')).toBeVisible();
   await expect(page.getByText('Voting scale: Story Points')).toBeVisible();
+  await page.getByRole('link', { name: 'Your rooms' }).click();
+  const planningPokerRoom = page.getByRole('link', { name: /E2E planning poker/ });
+  await expect(planningPokerRoom).toContainText('Planning Poker');
+  await expect(planningPokerRoom).toContainText('Open');
+  await planningPokerRoom.click();
 
   await page.getByRole('button', { name: 'Generate invitation link' }).click();
   const invitationUrl = await page.getByLabel('Invitation link').inputValue();
@@ -121,6 +144,10 @@ test('owner creates a Planning Poker room and invited guest joins', async ({ bro
     await expect(
       page.getByText('Skipped submissions are excluded from estimate statistics.')
     ).toBeVisible();
+    await page.getByRole('button', { name: 'Close room' }).click();
+    await expect(page.getByText('This room is closed and read-only.')).toBeVisible();
+    await page.getByRole('link', { name: 'Your rooms' }).click();
+    await expect(page.getByText('Closed', { exact: true })).toBeVisible();
   } finally {
     await guestContext.close();
   }
@@ -133,6 +160,10 @@ test('removed Planning Poker guest loses live room access', async ({ browser, pa
   await page.getByLabel('Email').fill(`removal-owner-${Date.now()}@example.com`);
   await page.getByLabel('Password').fill('local-test-password');
   await page.getByRole('button', { name: 'Create account', exact: true }).click();
+  await page.getByRole('link', { name: 'Your rooms' }).click();
+  await expect(page.getByRole('button', { name: 'Add room' })).toBeVisible();
+  await page.getByRole('button', { name: 'Add room' }).click();
+  await expect(page.getByRole('dialog', { name: 'Start a conversation' })).toBeVisible();
 
   await page.getByLabel('New room name').fill('Removal test room');
   await page.getByLabel('Room type').selectOption('planningPoker');

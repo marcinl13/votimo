@@ -1,15 +1,21 @@
 <script lang="ts">
   import { page } from '$app/state';
-  import { resolve } from '$app/paths';
   import { useAuth } from '@mmailaender/convex-better-auth-svelte/svelte';
   import { useQuery } from 'convex-svelte';
   import type { Id } from '#convex/_generated/dataModel.js';
   import { api } from '#convex/_generated/api.js';
+  import AppHeader from '#components/AppHeader.svelte';
   import PlanningPokerRoom from '#components/PlanningPokerRoom.svelte';
   import PollRoom from '#components/PollRoom.svelte';
   import RoomJoin from '#components/RoomJoin.svelte';
 
   const auth = useAuth();
+  const currentUserQuery = useQuery(api.auth.getCurrentUser, () =>
+    auth.isAuthenticated ? {} : 'skip'
+  );
+  const isOwnerAccount = $derived(
+    auth.isAuthenticated && currentUserQuery.data?.isAnonymous === false
+  );
   const roomId = $derived(page.params.roomId as Id<'rooms'>);
   const invitationId = $derived.by(() => {
     const id = page.url.searchParams.get('invite');
@@ -36,14 +42,7 @@
 </svelte:head>
 
 <main class="min-h-screen bg-stone-50 px-5 pb-16 text-stone-950">
-  <header class="mx-auto flex max-w-4xl items-center justify-between py-6">
-    <a class="text-xl font-black tracking-tight" href={resolve('/')}>
-      votimo<span class="text-teal-600">.</span>
-    </a>
-    <a class="text-sm font-semibold text-stone-600 hover:text-teal-800" href={resolve('/')}>
-      Back to rooms
-    </a>
-  </header>
+  <AppHeader {isOwnerAccount} compact />
 
   <div class="mx-auto max-w-4xl">
     {#if errorMessage}
