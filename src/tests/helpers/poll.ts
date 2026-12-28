@@ -1,12 +1,6 @@
 import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 
 export async function createPollRoom(page: Page, roomName: string): Promise<void> {
-  await page.goto('/');
-  await page.getByRole('button', { name: 'New here? Create an account' }).click();
-  await page.getByLabel('Your name').fill('Poll Owner');
-  await page.getByLabel('Email').fill(`owner-${Date.now()}@example.com`);
-  await page.getByLabel('Password').fill('local-test-password');
-  await page.getByRole('button', { name: 'Create account', exact: true }).click();
   await expect(page.getByLabel('New room name')).toBeVisible();
   await page.getByLabel('New room name').fill(roomName);
   await page.getByRole('button', { name: 'Create room' }).click();

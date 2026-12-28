@@ -5,25 +5,6 @@ export async function createPlanningPokerRoom(
   roomName: string,
   votingScale: 'Story Points' | 'T-shirt Sizes' | 'Fibonacci' | 'Custom' = 'Story Points'
 ): Promise<string> {
-  await page.goto('/');
-
-  await page
-    .getByRole('button', {
-      name: 'New here? Create an account'
-    })
-    .click();
-
-  await page.getByLabel('Your name').fill('Poker Owner');
-  await page.getByLabel('Email').fill(`owner-${Date.now()}@example.com`);
-  await page.getByLabel('Password').fill('local-test-password');
-
-  await page
-    .getByRole('button', {
-      name: 'Create account',
-      exact: true
-    })
-    .click();
-
   await page.getByRole('link', { name: 'Your rooms' }).click();
 
   await page.getByRole('button', { name: 'Add room' }).click();
