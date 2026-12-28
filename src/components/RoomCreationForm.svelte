@@ -37,7 +37,7 @@
                       type: 'custom',
                       cards: customCards.map(({ label, value }) => ({
                         label,
-                        ...(value.trim() ? { value: Number(value) } : {})
+                        ...(String(value).trim() ? { value: Number(value) } : {})
                       }))
                     }
                   : { type: votingScaleType }
