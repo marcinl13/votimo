@@ -1,5 +1,6 @@
 import type { Id } from '../_generated/dataModel';
 import type { MutationCtx, QueryCtx } from '../_generated/server';
+import { ROOM_ROLE } from '../constants/roomRoles';
 
 type AuthenticatedCtx = QueryCtx | MutationCtx;
 
@@ -27,7 +28,7 @@ export async function requireRoomMember(ctx: AuthenticatedCtx, roomId: Id<'rooms
 
 export async function requireRoomManager(ctx: AuthenticatedCtx, roomId: Id<'rooms'>) {
   const result = await requireRoomMember(ctx, roomId);
-  if (result.membership.role === 'participant') {
+  if (result.membership.role === ROOM_ROLE.PARTICIPANT) {
     throw new Error('Only room owners and moderators can manage polls.');
   }
   return result;
@@ -35,7 +36,7 @@ export async function requireRoomManager(ctx: AuthenticatedCtx, roomId: Id<'room
 
 export async function requireRoomOwner(ctx: AuthenticatedCtx, roomId: Id<'rooms'>) {
   const result = await requireRoomMember(ctx, roomId);
-  if (result.membership.role !== 'owner') {
+  if (result.membership.role !== ROOM_ROLE.OWNER) {
     throw new Error('Only the room owner can perform this operation.');
   }
   return result;

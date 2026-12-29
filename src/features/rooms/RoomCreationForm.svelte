@@ -3,17 +3,18 @@
   import { resolve } from '$app/paths';
   import { useMutation } from 'convex-svelte';
   import { api } from '#convex/_generated/api.js';
+  import { VOTING_SCALE_TYPE } from '#convex/constants/votingScale.js';
+  import type { VotingScaleInput } from '#convex/lib/planningPoker.js';
+  import { ROOM_KIND, type RoomKind } from '#convex/constants/roomKind.js';
 
   let { presentation = 'inline' }: { presentation?: 'inline' | 'modal' } = $props();
   let dialog = $state<HTMLDialogElement>();
 
   const createRoom = useMutation(api.rooms.create);
 
-  type ScaleType = 'storyPoints' | 'fibonacci' | 'tShirt' | 'custom';
-
   let createName = $state('');
-  let roomKind = $state<'poll' | 'planningPoker'>('poll');
-  let votingScaleType = $state<ScaleType>('storyPoints');
+  let roomKind = $state<RoomKind>(ROOM_KIND.POLL);
+  let votingScaleType = $state<VotingScaleInput['type']>(VOTING_SCALE_TYPE.STORY_POINTS);
   let customCards = $state([
     { label: '', value: '' },
     { label: '', value: '' }
@@ -27,14 +28,14 @@
     isSubmitting = true;
     try {
       const id =
-        roomKind === 'planningPoker'
+        roomKind === ROOM_KIND.PLANNING_POKER
           ? await createRoom({
               name: createName,
-              kind: 'planningPoker',
+              kind: ROOM_KIND.PLANNING_POKER,
               votingScale:
-                votingScaleType === 'custom'
+                votingScaleType === VOTING_SCALE_TYPE.CUSTOM
                   ? {
-                      type: 'custom',
+                      type: VOTING_SCALE_TYPE.CUSTOM,
                       cards: customCards.map(({ label, value }) => ({
                         label,
                         ...(String(value).trim() ? { value: Number(value) } : {})
@@ -79,10 +80,10 @@
         class="w-full rounded-xl border border-stone-300 bg-white px-4 py-3 outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
       >
         <option value="poll">Live polls</option>
-        <option value="planningPoker">Planning Poker</option>
+        <option value={ROOM_KIND.PLANNING_POKER}>Planning Poker</option>
       </select>
     </label>
-    {#if roomKind === 'planningPoker'}
+    {#if roomKind === ROOM_KIND.PLANNING_POKER}
       <label class="block space-y-1.5 text-sm font-semibold text-stone-700" for="voting-scale">
         <span>Voting scale</span>
         <select
@@ -90,13 +91,13 @@
           bind:value={votingScaleType}
           class="w-full rounded-xl border border-stone-300 bg-white px-4 py-3 outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
         >
-          <option value="storyPoints">Story Points</option>
-          <option value="fibonacci">Fibonacci</option>
-          <option value="tShirt">T-shirt Sizes</option>
-          <option value="custom">Custom</option>
+          <option value={VOTING_SCALE_TYPE.STORY_POINTS}>Story Points</option>
+          <option value={VOTING_SCALE_TYPE.FIBONACCI}>Fibonacci</option>
+          <option value={VOTING_SCALE_TYPE.T_SHIRT}>T-shirt Sizes</option>
+          <option value={VOTING_SCALE_TYPE.CUSTOM}>Custom</option>
         </select>
       </label>
-      {#if votingScaleType === 'custom'}
+      {#if votingScaleType === VOTING_SCALE_TYPE.CUSTOM}
         <fieldset class="space-y-3 rounded-2xl border border-stone-200 p-4">
           <legend class="px-1 text-sm font-semibold text-stone-700">Custom cards</legend>
           {#each customCards as card, index (index)}
@@ -154,7 +155,7 @@
     >
       {isSubmitting
         ? 'Creating…'
-        : roomKind === 'planningPoker'
+        : roomKind === ROOM_KIND.PLANNING_POKER
           ? 'Create Planning Poker room'
           : 'Create room'}
     </button>

@@ -2,6 +2,8 @@ import { v } from 'convex/values';
 import type { Id } from './_generated/dataModel';
 import { mutation, query } from './_generated/server';
 import type { MutationCtx, QueryCtx } from './_generated/server';
+import { PLANNING_POKER_PHASE } from './constants/planningPokerPhase';
+import { ROOM_KIND } from './constants/roomKind';
 import { requireRoomManager, requireRoomMember, requireRoomOwner } from './lib/authorization';
 import {
   resolveVotingScale,
@@ -13,7 +15,7 @@ type AuthenticatedCtx = MutationCtx | QueryCtx;
 
 async function getPlanningPokerRoom(ctx: AuthenticatedCtx, roomId: Id<'rooms'>) {
   const room = await ctx.db.get(roomId);
-  if (!room || room.kind !== 'planningPoker') {
+  if (!room || room.kind !== ROOM_KIND.PLANNING_POKER) {
     throw new Error('Planning Poker room not found.');
   }
   return room;
@@ -83,7 +85,9 @@ export const setVotingScale = mutation({
 
     const activeRound = await ctx.db
       .query('planningPokerRounds')
-      .withIndex('by_room_phase', (q) => q.eq('roomId', roomId).eq('phase', 'active'))
+      .withIndex('by_room_phase', (q) =>
+        q.eq('roomId', roomId).eq('phase', PLANNING_POKER_PHASE.ACTIVE)
+      )
       .unique();
     if (activeRound) {
       throw new Error('The voting scale cannot change during an active round.');
@@ -107,7 +111,9 @@ export const startRound = mutation({
 
     const activeRound = await ctx.db
       .query('planningPokerRounds')
-      .withIndex('by_room_phase', (q) => q.eq('roomId', roomId).eq('phase', 'active'))
+      .withIndex('by_room_phase', (q) =>
+        q.eq('roomId', roomId).eq('phase', PLANNING_POKER_PHASE.ACTIVE)
+      )
       .unique();
     if (activeRound) {
       throw new Error('A voting round is already active.');
@@ -115,7 +121,7 @@ export const startRound = mutation({
 
     return ctx.db.insert('planningPokerRounds', {
       roomId,
-      phase: 'active',
+      phase: PLANNING_POKER_PHASE.ACTIVE,
       votingScale: room.votingScale,
       createdBy: identity.subject,
       createdAt: Date.now()
@@ -135,7 +141,7 @@ export const resetRound = mutation({
     if (room.closedAt !== undefined) {
       throw new Error('This room is closed.');
     }
-    if (round.phase !== 'active') {
+    if (round.phase !== PLANNING_POKER_PHASE.ACTIVE) {
       throw new Error('Only an active round can be reset.');
     }
 
@@ -163,7 +169,7 @@ export const castVote = mutation({
     if (room.closedAt !== undefined) {
       throw new Error('This room is closed.');
     }
-    if (round.phase !== 'active') {
+    if (round.phase !== PLANNING_POKER_PHASE.ACTIVE) {
       throw new Error('Voting is no longer open.');
     }
     if (
@@ -211,7 +217,7 @@ export const skipVote = mutation({
     if (room.closedAt !== undefined) {
       throw new Error('This room is closed.');
     }
-    if (round.phase !== 'active') {
+    if (round.phase !== PLANNING_POKER_PHASE.ACTIVE) {
       throw new Error('Voting is no longer open.');
     }
 
@@ -251,7 +257,7 @@ export const withdrawVote = mutation({
     if (room.closedAt !== undefined) {
       throw new Error('This room is closed.');
     }
-    if (round.phase !== 'active') {
+    if (round.phase !== PLANNING_POKER_PHASE.ACTIVE) {
       throw new Error('Voting is no longer open.');
     }
 
@@ -275,11 +281,14 @@ export const revealRound = mutation({
     if (room.closedAt !== undefined) {
       throw new Error('This room is closed.');
     }
-    if (round.phase !== 'active') {
+    if (round.phase !== PLANNING_POKER_PHASE.ACTIVE) {
       throw new Error('This round has already been revealed.');
     }
 
-    await ctx.db.patch(roundId, { phase: 'revealed', revealedAt: Date.now() });
+    await ctx.db.patch(roundId, {
+      phase: PLANNING_POKER_PHASE.REVEALED,
+      revealedAt: Date.now()
+    });
   }
 });
 
@@ -298,7 +307,7 @@ export const setFinalEstimate = mutation({
     if (room.closedAt !== undefined) {
       throw new Error('This room is closed.');
     }
-    if (round.phase !== 'revealed') {
+    if (round.phase !== PLANNING_POKER_PHASE.REVEALED) {
       throw new Error('The final estimate can only be set after reveal.');
     }
     if (
@@ -356,10 +365,10 @@ export const getRound = query({
       finalEstimateIndex: round.finalEstimateIndex ?? null
     };
 
-    if (round.phase === 'active') {
+    if (round.phase === PLANNING_POKER_PHASE.ACTIVE) {
       return {
         ...result,
-        phase: 'active' as const,
+        phase: PLANNING_POKER_PHASE.ACTIVE,
         votes: null,
         results: null,
         finalEstimate: null
@@ -386,7 +395,7 @@ export const getRound = query({
     });
     return {
       ...result,
-      phase: 'revealed' as const,
+      phase: PLANNING_POKER_PHASE.REVEALED,
       votes: revealedVotes,
       results: summarizeVotes(round.votingScale, votes),
       finalEstimate:

@@ -1,13 +1,15 @@
 <script lang="ts">
+  import { ROOM_KIND } from '#convex/constants/roomKind.js';
   import { page } from '$app/state';
   import { useAuth } from '@mmailaender/convex-better-auth-svelte/svelte';
   import { useQuery } from 'convex-svelte';
   import type { Id } from '#convex/_generated/dataModel.js';
   import { api } from '#convex/_generated/api.js';
   import AppHeader from '#components/AppHeader.svelte';
-  import PlanningPokerRoom from '#components/PlanningPokerRoom.svelte';
-  import PollRoom from '#components/PollRoom.svelte';
-  import RoomJoin from '#components/RoomJoin.svelte';
+  import FeedbackMessage from '#components/FeedbackMessage.svelte';
+  import PlanningPokerRoom from '#features/planning-poker/PlanningPokerRoom.svelte';
+  import PollRoom from '#features/poll/PollRoom.svelte';
+  import RoomJoin from '#features/rooms/RoomJoin.svelte';
 
   const auth = useAuth();
   const currentUserQuery = useQuery(api.auth.getCurrentUser, () =>
@@ -46,23 +48,13 @@
 
   <div class="mx-auto max-w-4xl">
     {#if errorMessage}
-      <p
-        class="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
-        role="alert"
-      >
-        {errorMessage}
-      </p>
+      <FeedbackMessage message={errorMessage} variant="error" messageClass="mb-5" />
     {/if}
     {#if successMessage}
-      <p
-        class="mb-5 rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-900"
-        role="status"
-      >
-        {successMessage}
-      </p>
+      <FeedbackMessage message={successMessage} variant="success" messageClass="mb-5" />
     {/if}
 
-    {#if room?.kind === 'planningPoker'}
+    {#if room?.kind === ROOM_KIND.PLANNING_POKER}
       <PlanningPokerRoom
         {roomId}
         roomName={room.name}

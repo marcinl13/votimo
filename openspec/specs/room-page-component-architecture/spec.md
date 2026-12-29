@@ -6,19 +6,19 @@ Defines maintainable ownership and file-location boundaries for the room page UI
 
 ## Requirements
 
-### Requirement: Reusable room components use the shared components directory
+### Requirement: Feature-specific UI lives with its product feature
 
-Reusable room UI components SHALL live under `src/components/` and SHALL not be placed under `src/lib/components/`.
+Feature-specific UI components SHALL live under their owning directory in `src/features/`. Reusable UI shared across product features SHALL live under `src/components/`.
 
-#### Scenario: Room page needs a reusable room component
+#### Scenario: A room page needs a feature-specific component
 
-- **WHEN** a developer adds or moves a reusable room UI component
+- **WHEN** a developer adds or moves a component used by one product feature
+- **THEN** the component is located under its owning directory in `src/features/`
+
+#### Scenario: Multiple features need the same reusable UI
+
+- **WHEN** a UI component is shared across product features
 - **THEN** the component is located under `src/components/`
-
-#### Scenario: Route imports an existing room component
-
-- **WHEN** the room route imports a reusable room UI component
-- **THEN** the import resolves to `src/components/`
 
 ### Requirement: The room route coordinates top-level room states
 
