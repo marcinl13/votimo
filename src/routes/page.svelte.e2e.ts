@@ -48,21 +48,24 @@ ownerTest(
   'owner creates a Planning Poker room and invited guest joins',
   async ({ browser, ownerPage: page }) => {
     const invitationUrl = await createPlanningPokerRoom(page, 'E2E planning poker');
-    await page.getByRole('link', { name: 'Your rooms' }).click();
-    const planningPokerRoom = page.getByRole('link', { name: /E2E planning poker/ });
-    await expect(planningPokerRoom).toContainText('Planning Poker');
-    await expect(planningPokerRoom).toContainText('Open');
-    await planningPokerRoom.click();
     const { context: guestContext, page: guestPage } = await joinPlanningPokerGuest(
       browser,
       invitationUrl
     );
     try {
+      await expect(page.getByText('Room: E2E planning poker')).toBeVisible();
+      await expect(page.getByText('Poker Guest', { exact: true })).toBeVisible();
+      await expect(guestPage.getByText('Room: E2E planning poker')).toBeVisible();
       await expect(guestPage.getByRole('list', { name: 'Available voting cards' })).toContainText(
         '13'
       );
       await expect(guestPage.getByRole('heading', { name: 'Participants' })).toBeVisible();
-      await expect(guestPage.getByText('Participant · In room')).toBeVisible();
+      await expect(
+        guestPage
+          .getByRole('listitem')
+          .filter({ hasText: 'Poker Guest' })
+          .getByText('Vote status · In room')
+      ).toBeVisible();
       await expect(page.getByText('Waiting for the moderator')).toBeVisible();
 
       await page.getByRole('button', { name: 'Start round' }).click();
