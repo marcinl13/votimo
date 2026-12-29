@@ -1,10 +1,11 @@
 import { v } from 'convex/values';
+import { VOTING_SCALE_TYPE, type VotingScaleType } from '../constants/votingScale';
 
 export const votingScaleTypeValidator = v.union(
-  v.literal('storyPoints'),
-  v.literal('fibonacci'),
-  v.literal('tShirt'),
-  v.literal('custom')
+  v.literal(VOTING_SCALE_TYPE.STORY_POINTS),
+  v.literal(VOTING_SCALE_TYPE.FIBONACCI),
+  v.literal(VOTING_SCALE_TYPE.T_SHIRT),
+  v.literal(VOTING_SCALE_TYPE.CUSTOM)
 );
 
 const cardValidator = v.object({
@@ -23,7 +24,7 @@ export const votingScaleValidator = v.object({
 });
 
 export type VotingScaleInput = {
-  type: 'storyPoints' | 'fibonacci' | 'tShirt' | 'custom';
+  type: VotingScaleType;
   cards?: { label: string; value?: number }[];
 };
 
@@ -33,13 +34,13 @@ export type VotingScale = {
 };
 
 const builtInValues = {
-  storyPoints: [1, 2, 3, 5, 8, 13],
-  fibonacci: [0, 1, 2, 3, 5, 8, 13, 21, 34, 55],
-  tShirt: ['XS', 'S', 'M', 'L', 'XL', 'XXL']
+  [VOTING_SCALE_TYPE.STORY_POINTS]: [1, 2, 3, 5, 8, 13],
+  [VOTING_SCALE_TYPE.FIBONACCI]: [0, 1, 2, 3, 5, 8, 13, 21, 34, 55],
+  [VOTING_SCALE_TYPE.T_SHIRT]: ['XS', 'S', 'M', 'L', 'XL', 'XXL']
 } as const;
 
 export function resolveVotingScale(input: VotingScaleInput): VotingScale {
-  if (input.type !== 'custom') {
+  if (input.type !== VOTING_SCALE_TYPE.CUSTOM) {
     if (input.cards !== undefined) {
       throw new Error('Built-in voting scales do not accept custom cards.');
     }
@@ -72,5 +73,5 @@ export function resolveVotingScale(input: VotingScaleInput): VotingScale {
     throw new Error('Custom card labels must be unique.');
   }
 
-  return { type: 'custom', cards };
+  return { type: VOTING_SCALE_TYPE.CUSTOM, cards };
 }

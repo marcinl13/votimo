@@ -3,6 +3,9 @@ import { authComponent } from './auth';
 import { mutation, query } from './_generated/server';
 import type { MutationCtx } from './_generated/server';
 import type { Id } from './_generated/dataModel';
+import { PLANNING_POKER_PHASE } from './constants/planningPokerPhase';
+import { ROOM_KIND } from './constants/roomKind';
+import { ROOM_ROLE } from './constants/roomRoles';
 import {
   requireIdentity,
   requireRoomManager,
@@ -14,7 +17,9 @@ import { resolveVotingScale, votingScaleInputValidator } from './lib/planningPok
 async function removeActiveVotesForMember(ctx: MutationCtx, roomId: Id<'rooms'>, userId: string) {
   const activeRounds = await ctx.db
     .query('planningPokerRounds')
-    .withIndex('by_room_phase', (q) => q.eq('roomId', roomId).eq('phase', 'active'))
+    .withIndex('by_room_phase', (q) =>
+      q.eq('roomId', roomId).eq('phase', PLANNING_POKER_PHASE.ACTIVE)
+    )
     .collect();
   for (const round of activeRounds) {
     const vote = await ctx.db
@@ -28,7 +33,7 @@ async function removeActiveVotesForMember(ctx: MutationCtx, roomId: Id<'rooms'>,
 export const create = mutation({
   args: {
     name: v.string(),
-    kind: v.optional(v.literal('planningPoker')),
+    kind: v.optional(v.literal(ROOM_KIND.PLANNING_POKER)),
     votingScale: v.optional(votingScaleInputValidator)
   },
   handler: async (ctx, { name, kind, votingScale }) => {
@@ -38,10 +43,10 @@ export const create = mutation({
       throw new Error('Only registered users can create rooms.');
     }
 
-    if (kind === 'planningPoker' && !votingScale) {
+    if (kind === ROOM_KIND.PLANNING_POKER && !votingScale) {
       throw new Error('Choose a voting scale for a Planning Poker room.');
     }
-    if (kind !== 'planningPoker' && votingScale) {
+    if (kind !== ROOM_KIND.PLANNING_POKER && votingScale) {
       throw new Error('A voting scale can only be set for a Planning Poker room.');
     }
     const resolvedVotingScale = votingScale ? resolveVotingScale(votingScale) : undefined;
@@ -56,7 +61,7 @@ export const create = mutation({
       name: normalizedName,
       ownerId: identity.subject,
       createdAt: now,
-      ...(kind === 'planningPoker' && resolvedVotingScale
+      ...(kind === ROOM_KIND.PLANNING_POKER && resolvedVotingScale
         ? { kind, votingScale: resolvedVotingScale }
         : {})
     });
@@ -64,7 +69,7 @@ export const create = mutation({
       roomId,
       userId: identity.subject,
       displayName: user.name,
-      role: 'owner',
+      role: ROOM_ROLE.OWNER,
       joinedAt: now
     });
     return roomId;
@@ -98,7 +103,7 @@ export const join = mutation({
       throw new Error('This room is closed.');
     }
 
-    if (!existing && room.kind === 'planningPoker') {
+    if (!existing && room.kind === ROOM_KIND.PLANNING_POKER) {
       if (!invitationId) {
         throw new Error('A valid room invitation is required to join.');
       }
@@ -106,7 +111,7 @@ export const join = mutation({
       if (!invitation || invitation.roomId !== roomId || !invitation.active) {
         throw new Error('This room invitation is invalid or has been revoked.');
       }
-    } else if (invitationId && room.kind !== 'planningPoker') {
+    } else if (invitationId && room.kind !== ROOM_KIND.PLANNING_POKER) {
       throw new Error('This invitation is not valid for this room.');
     }
 
@@ -117,7 +122,7 @@ export const join = mutation({
         roomId,
         userId: identity.subject,
         displayName: normalizedName,
-        role: room.ownerId === identity.subject ? 'owner' : 'participant',
+        role: room.ownerId === identity.subject ? ROOM_ROLE.OWNER : ROOM_ROLE.PARTICIPANT,
         joinedAt: Date.now()
       });
     }
@@ -147,7 +152,7 @@ export const createInvitation = mutation({
   handler: async (ctx, { roomId }) => {
     const { identity } = await requireRoomOwner(ctx, roomId);
     const room = await ctx.db.get(roomId);
-    if (!room || room.kind !== 'planningPoker') {
+    if (!room || room.kind !== ROOM_KIND.PLANNING_POKER) {
       throw new Error('Invitations are only available for Planning Poker rooms.');
     }
     if (room.closedAt !== undefined) {
@@ -174,7 +179,7 @@ export const leave = mutation({
   args: { roomId: v.id('rooms') },
   handler: async (ctx, { roomId }) => {
     const { membership } = await requireRoomMember(ctx, roomId);
-    if (membership.role === 'owner') {
+    if (membership.role === ROOM_ROLE.OWNER) {
       throw new Error('The room owner cannot leave the room.');
     }
     await removeActiveVotesForMember(ctx, roomId, membership.userId);
@@ -190,7 +195,7 @@ export const removeParticipant = mutation({
       .query('memberships')
       .withIndex('by_room_user', (q) => q.eq('roomId', roomId).eq('userId', userId))
       .unique();
-    if (!membership || membership.role === 'owner') {
+    if (!membership || membership.role === ROOM_ROLE.OWNER) {
       throw new Error('That participant cannot be removed.');
     }
     await removeActiveVotesForMember(ctx, roomId, userId);
@@ -211,7 +216,7 @@ export const close = mutation({
   handler: async (ctx, { roomId }) => {
     await requireRoomOwner(ctx, roomId);
     const room = await ctx.db.get(roomId);
-    if (!room || room.kind !== 'planningPoker') {
+    if (!room || room.kind !== ROOM_KIND.PLANNING_POKER) {
       throw new Error('Only Planning Poker rooms can be closed here.');
     }
     if (room.closedAt !== undefined) return;
@@ -232,7 +237,7 @@ export const deleteRoom = mutation({
   handler: async (ctx, { roomId }) => {
     await requireRoomOwner(ctx, roomId);
     const room = await ctx.db.get(roomId);
-    if (!room || room.kind !== 'planningPoker') {
+    if (!room || room.kind !== ROOM_KIND.PLANNING_POKER) {
       throw new Error('Only Planning Poker rooms can be deleted here.');
     }
 
@@ -293,7 +298,7 @@ export const get = query({
     return {
       id: room._id,
       name: room.name,
-      kind: room.kind ?? 'poll',
+      kind: room.kind ?? ROOM_KIND.POLL,
       votingScale: room.votingScale,
       closed: room.closedAt !== undefined,
       role: membership.role,
@@ -319,7 +324,7 @@ export const listMine = query({
         return {
           id: room._id,
           name: room.name,
-          kind: room.kind ?? 'poll',
+          kind: room.kind ?? ROOM_KIND.POLL,
           closed: room.closedAt !== undefined,
           role: membership.role,
           joinedAt: membership.joinedAt

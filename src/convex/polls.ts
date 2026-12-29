@@ -1,5 +1,6 @@
 import { v } from 'convex/values';
 import { mutation, query } from './_generated/server';
+import { POLL_STATUS } from './constants/pollStatus';
 import { requireRoomManager, requireRoomMember } from './lib/authorization';
 
 export const create = mutation({
@@ -33,7 +34,7 @@ export const create = mutation({
       roomId,
       question: normalizedQuestion,
       options: normalizedOptions,
-      status: 'open',
+      status: POLL_STATUS.OPEN,
       createdBy: identity.subject,
       createdAt: Date.now()
     });
@@ -98,7 +99,7 @@ export const vote = mutation({
       throw new Error('Poll not found.');
     }
     const { identity } = await requireRoomMember(ctx, poll.roomId);
-    if (poll.status !== 'open') {
+    if (poll.status !== POLL_STATUS.OPEN) {
       throw new Error('This poll is closed.');
     }
     if (!Number.isInteger(optionIndex) || optionIndex < 0 || optionIndex >= poll.options.length) {
@@ -140,8 +141,8 @@ export const close = mutation({
       throw new Error('Poll not found.');
     }
     await requireRoomManager(ctx, poll.roomId);
-    if (poll.status === 'open') {
-      await ctx.db.patch(pollId, { status: 'closed', closedAt: Date.now() });
+    if (poll.status === POLL_STATUS.OPEN) {
+      await ctx.db.patch(pollId, { status: POLL_STATUS.CLOSED, closedAt: Date.now() });
     }
   }
 });

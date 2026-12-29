@@ -7,6 +7,7 @@
     "#lib": "./src/lib/index.js",
     "#lib/*": "./src/lib/*",
     "#components/*": "./src/components/*",
+    "#features/*": "./src/features/*",
     "#convex/*": "./src/convex/*"
   },
   "scripts": {
