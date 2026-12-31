@@ -94,6 +94,10 @@
           <option value={VOTING_SCALE_TYPE.STORY_POINTS}>Story Points</option>
           <option value={VOTING_SCALE_TYPE.FIBONACCI}>Fibonacci</option>
           <option value={VOTING_SCALE_TYPE.T_SHIRT}>T-shirt Sizes</option>
+          <option value={VOTING_SCALE_TYPE.POWERS_OF_2}>Powers of 2</option>
+          <option value={VOTING_SCALE_TYPE.PRIORITY}>Priority</option>
+          <option value={VOTING_SCALE_TYPE.EFFORT}>Effort</option>
+          <option value={VOTING_SCALE_TYPE.LINEAR}>Linear</option>
           <option value={VOTING_SCALE_TYPE.CUSTOM}>Custom</option>
         </select>
       </label>

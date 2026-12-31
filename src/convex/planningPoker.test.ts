@@ -1,6 +1,7 @@
 import { convexTest } from 'convex-test';
 import { expect, test } from 'vitest';
 import { api } from './_generated/api';
+import { builtInValues } from './lib/planningPoker';
 import schema from './schema';
 import { modules } from '../tests/convex.setup';
 
@@ -484,22 +485,17 @@ test('built-in scales and custom cards retain their configured values and order'
   const t = convexTest(schema, modules);
   const roomId = await createPlanningPokerRoom(t);
   const owner = t.withIdentity({ subject: 'owner-1' });
-  const scales = [
-    { type: 'storyPoints' as const, expected: ['1', '2', '3', '5', '8', '13'] },
-    {
-      type: 'fibonacci' as const,
-      expected: ['0', '1', '2', '3', '5', '8', '13', '21', '34', '55']
-    },
-    { type: 'tShirt' as const, expected: ['XS', 'S', 'M', 'L', 'XL', 'XXL'] }
-  ];
-
-  for (const { type, expected } of scales) {
+  for (const type of Object.keys(builtInValues) as (keyof typeof builtInValues)[]) {
     await owner.mutation(api.planningPoker.setVotingScale, {
       roomId,
       votingScale: { type }
     });
     const room = await t.run((ctx) => ctx.db.get(roomId));
-    expect(room?.votingScale?.cards.map((card) => card.label)).toEqual(expected);
+    const expectedValues = builtInValues[type];
+    expect(room?.votingScale?.cards.map((card) => card.label)).toEqual(expectedValues.map(String));
+    expect(room?.votingScale?.cards.map((card) => card.value)).toEqual(
+      expectedValues.map((value) => (typeof value === 'number' ? value : undefined))
+    );
   }
 
   await owner.mutation(api.planningPoker.setVotingScale, {
