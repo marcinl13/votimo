@@ -138,16 +138,11 @@ export async function joinPlanningPokerGuest(
   return { context, page };
 }
 
-export async function changeVotingScale(
-  page: Page,
-  votingScale: VotingScaleType
-): Promise<void> {
-  const scaleConfiguration = page
-    .locator('details')
-    .filter({ hasText: 'Configure voting scale' });
-    
-  const isOpen = await scaleConfiguration.evaluate((element) =>
-    (element as HTMLDetailsElement).open
+export async function changeVotingScale(page: Page, votingScale: VotingScaleType): Promise<void> {
+  const scaleConfiguration = page.locator('details').filter({ hasText: 'Configure voting scale' });
+
+  const isOpen = await scaleConfiguration.evaluate(
+    (element) => (element as HTMLDetailsElement).open
   );
 
   if (!isOpen) await scaleConfiguration.locator('summary').click();

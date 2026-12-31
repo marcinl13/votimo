@@ -492,9 +492,7 @@ test('built-in scales and custom cards retain their configured values and order'
     });
     const room = await t.run((ctx) => ctx.db.get(roomId));
     const expectedValues = builtInValues[type];
-    expect(room?.votingScale?.cards.map((card) => card.label)).toEqual(
-      expectedValues.map(String)
-    );
+    expect(room?.votingScale?.cards.map((card) => card.label)).toEqual(expectedValues.map(String));
     expect(room?.votingScale?.cards.map((card) => card.value)).toEqual(
       expectedValues.map((value) => (typeof value === 'number' ? value : undefined))
     );
