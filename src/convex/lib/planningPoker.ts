@@ -5,6 +5,10 @@ export const votingScaleTypeValidator = v.union(
   v.literal(VOTING_SCALE_TYPE.STORY_POINTS),
   v.literal(VOTING_SCALE_TYPE.FIBONACCI),
   v.literal(VOTING_SCALE_TYPE.T_SHIRT),
+  v.literal(VOTING_SCALE_TYPE.POWERS_OF_2),
+  v.literal(VOTING_SCALE_TYPE.PRIORITY),
+  v.literal(VOTING_SCALE_TYPE.EFFORT),
+  v.literal(VOTING_SCALE_TYPE.LINEAR),
   v.literal(VOTING_SCALE_TYPE.CUSTOM)
 );
 
@@ -36,7 +40,11 @@ export type VotingScale = {
 const builtInValues = {
   [VOTING_SCALE_TYPE.STORY_POINTS]: [1, 2, 3, 5, 8, 13],
   [VOTING_SCALE_TYPE.FIBONACCI]: [0, 1, 2, 3, 5, 8, 13, 21, 34, 55],
-  [VOTING_SCALE_TYPE.T_SHIRT]: ['XS', 'S', 'M', 'L', 'XL', 'XXL']
+  [VOTING_SCALE_TYPE.T_SHIRT]: ['XS', 'S', 'M', 'L', 'XL', 'XXL'],
+  [VOTING_SCALE_TYPE.POWERS_OF_2]: [1, 2, 4, 8, 16, 32],
+  [VOTING_SCALE_TYPE.PRIORITY]: ['P0', 'P1', 'P2', 'P3', 'P4'],
+  [VOTING_SCALE_TYPE.EFFORT]: ['Trivial', 'Easy', 'Moderate', 'Hard', 'Very hard'],
+  [VOTING_SCALE_TYPE.LINEAR]: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
 } as const;
 
 export function resolveVotingScale(input: VotingScaleInput): VotingScale {

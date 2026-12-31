@@ -4,6 +4,7 @@ import {
   changeVotingScale,
   createPlanningPokerRoom,
   joinPlanningPokerGuest,
+  VOTING_SCALE_TYPE,
   verifyLiveGuestVoting
 } from '../tests/helpers/planning-poker';
 import { createPollRoom, verifyLiveGuestPollVote } from '../tests/helpers/poll';
@@ -157,7 +158,7 @@ ownerTest(
     const invitationUrl = await createPlanningPokerRoom(
       page,
       'E2E Story Points room',
-      'Story Points'
+      VOTING_SCALE_TYPE.STORY_POINTS
     );
     await verifyLiveGuestVoting(browser, page, invitationUrl, '3', '8');
   }
@@ -166,7 +167,11 @@ ownerTest(
 ownerTest(
   'T-shirt Sizes voting scale updates results live for a guest vote',
   async ({ browser, ownerPage: page }) => {
-    const invitationUrl = await createPlanningPokerRoom(page, 'E2E T-shirt room', 'T-shirt Sizes');
+    const invitationUrl = await createPlanningPokerRoom(
+      page,
+      'E2E T-shirt room',
+      VOTING_SCALE_TYPE.T_SHIRT
+    );
     await verifyLiveGuestVoting(browser, page, invitationUrl, 'S', 'XL');
   }
 );
@@ -174,15 +179,133 @@ ownerTest(
 ownerTest(
   'Fibonacci voting scale updates results live for a guest vote',
   async ({ browser, ownerPage: page }) => {
-    const invitationUrl = await createPlanningPokerRoom(page, 'E2E Fibonacci room', 'Fibonacci');
+    const invitationUrl = await createPlanningPokerRoom(
+      page,
+      'E2E Fibonacci room',
+      VOTING_SCALE_TYPE.FIBONACCI
+    );
     await verifyLiveGuestVoting(browser, page, invitationUrl, '2', '8');
+  }
+);
+
+ownerTest(
+  'Powers of 2 voting scale updates numeric results live for six different voters',
+  async ({ browser, ownerPage: page }) => {
+    const invitationUrl = await createPlanningPokerRoom(
+      page,
+      'E2E Powers of 2 room',
+      VOTING_SCALE_TYPE.POWERS_OF_2
+    );
+    const expectedCards = ['1', '2', '4', '8', '16', '32'];
+    const guests: Awaited<ReturnType<typeof joinPlanningPokerGuest>>[] = [];
+
+    try {
+      for (let index = 1; index <= 5; index += 1) {
+        guests.push(
+          await joinPlanningPokerGuest(browser, invitationUrl, `Poker Guest ${index}`)
+        );
+      }
+
+      await expect(
+        page.getByRole('list', { name: 'Available voting cards' }).locator('li')
+      ).toHaveText(expectedCards);
+      for (const guest of guests) {
+        await expect(
+          guest.page.getByRole('list', { name: 'Available voting cards' }).locator('li')
+        ).toHaveText(expectedCards);
+      }
+
+      await page.getByRole('button', { name: 'Start round' }).click();
+      await expect(page.getByText('0 of 6 participants have submitted.')).toBeVisible();
+
+      await page.getByRole('button', { name: '1', exact: true }).click();
+      await expect(page.getByText('1 of 6 participants have submitted.')).toBeVisible();
+
+      for (const [index, guest] of guests.entries()) {
+        const vote = expectedCards[index + 1];
+        await guest.page.getByRole('button', { name: vote, exact: true }).click();
+        await expect(page.getByText(`${index + 2} of 6 participants have submitted.`)).toBeVisible();
+      }
+
+      for (const guest of guests) {
+        await expect(guest.page.getByRole('list', { name: 'Revealed votes' })).toHaveCount(0);
+      }
+
+      await page.getByRole('button', { name: 'Reveal votes' }).click();
+      const revealedVotes = page.getByRole('list', { name: 'Revealed votes' });
+      await expect(revealedVotes).toContainText('Poker Owner');
+      for (let index = 0; index < guests.length; index += 1) {
+        await expect(revealedVotes).toContainText(`Poker Guest ${index + 1}`);
+        await expect(revealedVotes).toContainText(expectedCards[index]);
+      }
+
+      await expect(page.getByText('Average', { exact: true })).toBeVisible();
+      await expect(page.getByText('Median', { exact: true })).toBeVisible();
+      for (const guest of guests) {
+        await expect(guest.page.getByRole('list', { name: 'Revealed votes' })).toContainText(
+          'Poker Owner'
+        );
+      }
+    } finally {
+      await Promise.all(guests.map(({ context }) => context.close()));
+    }
+  }
+);
+
+ownerTest(
+  'Priority voting scale updates non-numeric results live for a guest vote',
+  async ({ browser, ownerPage: page }) => {
+    const invitationUrl = await createPlanningPokerRoom(
+      page,
+      'E2E Priority room',
+      VOTING_SCALE_TYPE.PRIORITY
+    );
+    await verifyLiveGuestVoting(
+      browser,
+      page,
+      invitationUrl,
+      'P0',
+      'P4',
+      ['P0', 'P1', 'P2', 'P3', 'P4']
+    );
+  }
+);
+
+ownerTest(
+  'Effort voting scale updates non-numeric results live for a guest vote',
+  async ({ browser, ownerPage: page }) => {
+    const invitationUrl = await createPlanningPokerRoom(page, 'E2E Effort room', VOTING_SCALE_TYPE.EFFORT);
+    await verifyLiveGuestVoting(
+      browser,
+      page,
+      invitationUrl,
+      'Trivial',
+      'Very hard',
+      ['Trivial', 'Easy', 'Moderate', 'Hard', 'Very hard']
+    );
+  }
+);
+
+ownerTest(
+  'Linear voting scale updates numeric results live for a guest vote',
+  async ({ browser, ownerPage: page }) => {
+    const invitationUrl = await createPlanningPokerRoom(page, 'E2E Linear room', VOTING_SCALE_TYPE.LINEAR);
+    await verifyLiveGuestVoting(
+      browser,
+      page,
+      invitationUrl,
+      '1',
+      '10',
+      ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'],
+      true
+    );
   }
 );
 
 ownerTest(
   'Custom voting scale updates results live for a guest vote',
   async ({ browser, ownerPage: page }) => {
-    const invitationUrl = await createPlanningPokerRoom(page, 'E2E Custom room', 'Custom');
+    const invitationUrl = await createPlanningPokerRoom(page, 'E2E Custom room', VOTING_SCALE_TYPE.CUSTOM);
     await verifyLiveGuestVoting(browser, page, invitationUrl, 'Small', 'Large');
   }
 );
@@ -193,9 +316,27 @@ ownerTest(
     const invitationUrl = await createPlanningPokerRoom(
       page,
       'E2E changed scale room',
-      'Story Points'
+      VOTING_SCALE_TYPE.STORY_POINTS
     );
-    await changeVotingScale(page, 'Fibonacci');
+    await changeVotingScale(page, VOTING_SCALE_TYPE.FIBONACCI);
     await verifyLiveGuestVoting(browser, page, invitationUrl, '2', '8');
   }
 );
+
+ownerTest('owner can configure each new built-in voting scale', async ({ ownerPage: page }) => {
+  await createPlanningPokerRoom(page, 'E2E configure scale room', VOTING_SCALE_TYPE.STORY_POINTS);
+
+  const scales = [
+    { type: VOTING_SCALE_TYPE.POWERS_OF_2, cards: ['1', '2', '4', '8', '16', '32'] },
+    { type: VOTING_SCALE_TYPE.PRIORITY, cards: ['P0', 'P1', 'P2', 'P3', 'P4'] },
+    { type: VOTING_SCALE_TYPE.EFFORT, cards: ['Trivial', 'Easy', 'Moderate', 'Hard', 'Very hard'] },
+    { type: VOTING_SCALE_TYPE.LINEAR, cards: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'] }
+  ] as const;
+
+  for (const { type, cards } of scales) {
+    await changeVotingScale(page, type);
+    await expect(page.getByRole('list', { name: 'Available voting cards' }).locator('li')).toHaveText(
+      [...cards]
+    );
+  }
+});

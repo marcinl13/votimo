@@ -75,6 +75,10 @@ Registered room owners can create a Planning Poker room and choose its shared vo
 - Story Points: `1, 2, 3, 5, 8, 13`
 - Fibonacci: `0, 1, 2, 3, 5, 8, 13, 21, 34, 55`
 - T-shirt Sizes: `XS, S, M, L, XL, XXL`
+- Powers of 2: `1, 2, 4, 8, 16, 32`
+- Priority: `P0, P1, P2, P3, P4`
+- Effort: `Trivial, Easy, Moderate, Hard, Very hard`
+- Linear: `1, 2, 3, 4, 5, 6, 7, 8, 9, 10`
 - Custom: an ordered set of at least two uniquely labeled cards, with optional numeric values
 
 The owner can generate an invitation link for participants to join as guests. Only joined members can read room data. There is one active invitation at a time: generating a fresh link invalidates the previous one, and removing a participant revokes the active link. After removal, generate and share a new link with anyone who should still be able to join.

@@ -8,6 +8,10 @@
     [VOTING_SCALE_TYPE.STORY_POINTS]: 'Story Points',
     [VOTING_SCALE_TYPE.FIBONACCI]: 'Fibonacci',
     [VOTING_SCALE_TYPE.T_SHIRT]: 'T-shirt Sizes',
+    [VOTING_SCALE_TYPE.POWERS_OF_2]: 'Powers of 2',
+    [VOTING_SCALE_TYPE.PRIORITY]: 'Priority',
+    [VOTING_SCALE_TYPE.EFFORT]: 'Effort',
+    [VOTING_SCALE_TYPE.LINEAR]: 'Linear',
     [VOTING_SCALE_TYPE.CUSTOM]: 'Custom'
   });
 </script>
