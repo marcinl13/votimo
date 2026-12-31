@@ -37,7 +37,7 @@ export type VotingScale = {
   cards: { label: string; value?: number }[];
 };
 
-const builtInValues = {
+export const builtInValues = {
   [VOTING_SCALE_TYPE.STORY_POINTS]: [1, 2, 3, 5, 8, 13],
   [VOTING_SCALE_TYPE.FIBONACCI]: [0, 1, 2, 3, 5, 8, 13, 21, 34, 55],
   [VOTING_SCALE_TYPE.T_SHIRT]: ['XS', 'S', 'M', 'L', 'XL', 'XXL'],

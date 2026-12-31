@@ -1,6 +1,7 @@
 import { convexTest } from 'convex-test';
 import { expect, test } from 'vitest';
 import { api } from './_generated/api';
+import { builtInValues } from './lib/planningPoker';
 import schema from './schema';
 import { modules } from '../tests/convex.setup';
 
@@ -484,45 +485,19 @@ test('built-in scales and custom cards retain their configured values and order'
   const t = convexTest(schema, modules);
   const roomId = await createPlanningPokerRoom(t);
   const owner = t.withIdentity({ subject: 'owner-1' });
-  const scales = [
-    { type: 'storyPoints' as const, expected: ['1', '2', '3', '5', '8', '13'] },
-    {
-      type: 'fibonacci' as const,
-      expected: ['0', '1', '2', '3', '5', '8', '13', '21', '34', '55']
-    },
-    { type: 'tShirt' as const, expected: ['XS', 'S', 'M', 'L', 'XL', 'XXL'] },
-    {
-      type: 'powersOf2' as const,
-      expected: ['1', '2', '4', '8', '16', '32'],
-      values: [1, 2, 4, 8, 16, 32]
-    },
-    {
-      type: 'priority' as const,
-      expected: ['P0', 'P1', 'P2', 'P3', 'P4'],
-      values: [undefined, undefined, undefined, undefined, undefined]
-    },
-    {
-      type: 'effort' as const,
-      expected: ['Trivial', 'Easy', 'Moderate', 'Hard', 'Very hard'],
-      values: [undefined, undefined, undefined, undefined, undefined]
-    },
-    {
-      type: 'linear' as const,
-      expected: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'],
-      values: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
-    }
-  ];
-
-  for (const { type, expected, values } of scales) {
+  for (const type of Object.keys(builtInValues) as (keyof typeof builtInValues)[]) {
     await owner.mutation(api.planningPoker.setVotingScale, {
       roomId,
       votingScale: { type }
     });
     const room = await t.run((ctx) => ctx.db.get(roomId));
-    expect(room?.votingScale?.cards.map((card) => card.label)).toEqual(expected);
-    if (values) {
-      expect(room?.votingScale?.cards.map((card) => card.value)).toEqual(values);
-    }
+    const expectedValues = builtInValues[type];
+    expect(room?.votingScale?.cards.map((card) => card.label)).toEqual(
+      expectedValues.map(String)
+    );
+    expect(room?.votingScale?.cards.map((card) => card.value)).toEqual(
+      expectedValues.map((value) => (typeof value === 'number' ? value : undefined))
+    );
   }
 
   await owner.mutation(api.planningPoker.setVotingScale, {

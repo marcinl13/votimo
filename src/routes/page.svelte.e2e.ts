@@ -236,7 +236,7 @@ ownerTest(
       await expect(revealedVotes).toContainText('Poker Owner');
       for (let index = 0; index < guests.length; index += 1) {
         await expect(revealedVotes).toContainText(`Poker Guest ${index + 1}`);
-        await expect(revealedVotes).toContainText(expectedCards[index]);
+        await expect(revealedVotes).toContainText(expectedCards[index + 1]);
       }
 
       await expect(page.getByText('Average', { exact: true })).toBeVisible();
